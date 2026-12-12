@@ -1,0 +1,16 @@
+{
+  "orders": 700,
+  "events": 1100,
+  "exact": 200,
+  "constrained": 200,
+  "refund": 100,
+  "review": 500,
+  "unmatched": 100,
+  "correct": 1100,
+  "correctAutoCaptures": 400,
+  "ledgerEntries": 1000,
+  "balanced": true,
+  "captureTotal": 800,
+  "autoCapturePrecision": 1,
+  "autoCaptureCoverage": 0.5
+}

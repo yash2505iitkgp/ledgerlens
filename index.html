@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An explainable synthetic reconciliation workbench for orders, captures and refunds.">
+<title>LedgerLens · Reconciliation workbench</title>
+<style>
+:root{color-scheme:dark;--bg:#101715;--surface:#18211e;--line:#31403a;--ink:#f1f5ee;--muted:#adbbb1;--lime:#caf27f;--amber:#ffd486;--blue:#a9caff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}button,select{font:inherit}
+a{color:var(--lime)}.wrap{max-width:1200px;margin:auto;padding:0 34px}.top{border-bottom:1px solid var(--line)}.top .wrap{min-height:69px;display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{font-weight:760;letter-spacing:-.035em;font-size:20px}.logo{margin-right:8px;color:var(--lime)}.tag,.eyebrow,th,.foot{font:700 11px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.12em}.tag{border:1px solid var(--line);padding:7px 10px;border-radius:5px;color:var(--muted);white-space:nowrap}
+.hero{padding:49px 0 27px;display:flex;align-items:flex-end;justify-content:space-between;gap:18px}.eyebrow{color:var(--lime);margin:0 0 9px}.hero h1{font-size:clamp(35px,6vw,70px);line-height:.99;letter-spacing:-.065em;margin:0 0 14px}.hero .intro{color:var(--muted);margin:0;max-width:620px}.control{display:grid;gap:4px;min-width:170px}label{color:var(--muted);font-size:12px}select,button{border:1px solid var(--line);background:#202d26;color:var(--ink);border-radius:7px;padding:7px 10px;cursor:pointer}select:focus-visible,button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:0 0 22px}.card,.panel{border:1px solid var(--line);border-radius:10px;background:var(--surface)}.card{padding:13px 15px}.card span{color:var(--muted);display:block;font-size:12px}.card strong{font-size:28px;line-height:1.3;letter-spacing:-.045em;color:var(--lime)}.card strong.alert{color:var(--amber)}.card small{display:block;color:var(--muted);font-size:11px}
+.work{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:13px}.panel{overflow:hidden}.head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 15px;border-bottom:1px solid var(--line)}h2{font-size:17px;margin:0}.scroll{max-height:400px;overflow:auto}table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap}td,th{padding:9px 12px;border-bottom:1px solid var(--line)}th{color:var(--muted);position:sticky;top:0;background:#1b2821;z-index:1}td{font-size:13px}tbody tr:last-child td{border-bottom:0}tbody tr[data-active=true]{background:#25362b}td button{padding:3px 7px;font:650 12px ui-monospace,monospace}.status{display:inline-block;border-radius:99px;padding:3px 8px;background:#31402d;color:var(--lime);font-size:11px;white-space:nowrap}.review{background:#403627;color:var(--amber)}.unmatched{background:#313c48;color:var(--blue)}.detail{padding:14px 15px;color:var(--muted);overflow-wrap:anywhere}.detail h3{margin:0 0 8px;color:var(--ink);font:750 19px ui-monospace,monospace}.ledger{font:12px/1.6 ui-monospace,monospace;list-style:none;padding:0;margin:5px 0 0}.ledger li{padding:5px 0;border-bottom:1px solid var(--line)}.foot{color:var(--muted);margin:22px 0;text-transform:none;letter-spacing:.02em}.empty{color:var(--muted)}
+@media(max-width:750px){.wrap{padding:0 16px}.hero{display:grid;padding-top:32px}.cards{grid-template-columns:repeat(2,1fr)}.work{grid-template-columns:1fr}.head{flex-wrap:wrap}.card strong{font-size:24px}}
+</style>
+<style id="portfolio-motion">
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes workbench-enter { from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:translateY(0)} }
+  header, .hero, main > section {animation:workbench-enter .24s ease-out both}
+  button, select, a {transition:background-color .15s ease, box-shadow .15s ease, filter .15s ease}
+  button:hover {filter:brightness(1.08)}
+}
+</style></head>
+<body>
+<header class="top"><div class="wrap"><div class="brand"><span class="logo" aria-hidden="true">◈</span>LedgerLens</div><span class="tag">Synthetic workspace</span></div></header>
+<main class="wrap">
+<section class="hero">
+<div><p class="eyebrow">Money movement / Operations demo</p><h1>Reconcile without<br>guessing.</h1><p class="intro">Connect orders to processor captures and refunds. Inspect the evidence behind each match and see which events were deliberately held for review.</p></div>
+<div class="control"><label for="scenario">Dataset</label><select id="scenario"><option value="1">Walkthrough · 11 events</option><option value="100">Evaluation · 1,100 events</option></select></div>
+</section>
+<section class="cards" aria-label="Run summary">
+<div class="card"><span>Captures matched</span><strong id="matched">—</strong><small>Exact + constrained</small></div>
+<div class="card"><span>Needs review</span><strong id="review" class="alert">—</strong><small>Ambiguity or invalid evidence</small></div>
+<div class="card"><span>Unmatched captures</span><strong id="unmatched">—</strong><small>No eligible order found</small></div>
+<div class="card"><span>Ledger check</span><strong id="balance">—</strong><small id="entries">Posted entries</small></div>
+</section>
+<section class="work" aria-label="Event workspace">
+<div class="panel"><div class="head"><h2>Processor events</h2><div><label for="filter">Show </label><select id="filter"><option value="all">All statuses</option><option value="review">Needs review</option><option value="exact">Exact match</option><option value="constrained">Constrained match</option><option value="refund">Posted refund</option><option value="unmatched">Unmatched</option></select></div></div>
+<div class="scroll"><table><thead><tr><th scope="col">Event</th><th scope="col">Type</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col">Order</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+<aside class="panel"><div class="head"><h2>Decision evidence</h2></div><div id="detail" class="detail" aria-live="polite"></div></aside>
+</section>
+<p class="foot" id="footer"></p>
+<noscript>This offline demo requires JavaScript.</noscript>
+</main>
+<script>
+'use strict';
+(function(root,factory){ if(typeof module==='object' && module.exports) module.exports=factory(); else root.LedgerLens=factory(); })(globalThis,()=>{
+  const WINDOW = 72; // Hours; inclusive, and never before the order.
+  function reconcile(orders, events) {
+    const orderById=new Map(), eventIds=new Set();
+    for (const o of orders) {
+      if(!o.id || orderById.has(o.id) || !Number.isSafeInteger(o.cents) || o.cents<=0 || !Number.isFinite(o.hour) || !/^[A-Z]{3}$/.test(o.currency)) throw Error('Invalid or duplicate order');
+      orderById.set(o.id,o);
+    }
+    for (const e of events) {
+      if(!e.id || eventIds.has(e.id) || !Number.isSafeInteger(e.cents) || e.cents<=0 || !Number.isFinite(e.hour) || !/^[A-Z]{3}$/.test(e.currency) || !['capture','refund'].includes(e.kind)) throw Error('Invalid or duplicate event');
+      eventIds.add(e.id);
+    }
+    const captures=events.filter(e=>e.kind==='capture'), refunds=events.filter(e=>e.kind==='refund');
+    const rows=new Map(), used=new Set(), blocked=new Set(), links=new Map();
+    const same=(o,e)=>o.cents===e.cents && o.currency===e.currency;
+    const add=(e,status,orderId=null,reason='',candidates=[])=>rows.set(e.id,{...e,status,orderId,reason,candidates});
+    const assign=(e,o,status,reason)=>{used.add(o.id); links.set(e.id,{e,o}); add(e,status,o.id,reason);};
+    const claims=new Map();
+    for(const e of captures.filter(e=>e.ref)){
+      const o=orderById.get(e.ref);
+      if(!o){add(e,'review',null,'Unknown explicit order reference'); continue;}
+      const list=claims.get(o.id)||[]; list.push(e); claims.set(o.id,list);
+    }
+    for(const [id,list] of claims){
+      const o=orderById.get(id), e=list[0];
+      if(list.length!==1 || !same(o,e) || e.hour<o.hour) {
+        blocked.add(id);
+        for(const claim of list) add(claim,'review',null,list.length>1?'Conflicting explicit capture claims':'Explicit reference contradicts amount, currency or chronology',[id]);
+      } else assign(e,o,'exact','Unique valid explicit order reference');
+    }
+    const options=new Map(), inbound=new Map();
+    for(const e of captures.filter(e=>!e.ref)){
+      const candidates=orders.filter(o=>!used.has(o.id)&&same(o,e)&&e.hour>=o.hour&&e.hour-o.hour<=WINDOW).sort((a,b)=>a.id.localeCompare(b.id));
+      options.set(e.id,candidates);
+      for(const o of candidates) inbound.set(o.id,(inbound.get(o.id)||0)+1);
+    }
+    // Resolve only mutually unique pairs on the original candidate graph; no greedy guesses.
+    for(const e of captures.filter(e=>!e.ref)){
+      const list=options.get(e.id);
+      if(list.length===1 && inbound.get(list[0].id)===1 && !blocked.has(list[0].id)) assign(e,list[0],'constrained','Only eligible order; no competing capture');
+      else add(e,list.length?'review':'unmatched',null,list.length?'Multiple claims, possible matches, or unresolved explicit evidence':'No eligible order in the 72-hour window',list.map(o=>o.id));
+    }
+    const groups=new Map();
+    for(const e of refunds){
+      const link=links.get(e.captureRef);
+      if(!link || e.currency!==link.e.currency || e.hour<link.e.hour){
+        add(e,'review',null,'Refund has no valid matched capture in the same currency'); continue;
+      }
+      const list=groups.get(e.captureRef)||[]; list.push(e); groups.set(e.captureRef,list);
+    }
+    for(const [ref,list] of groups) {
+      const {e,o}=links.get(ref), total=list.reduce((s,r)=>s+BigInt(r.cents),0n);
+      for(const refund of list)
+        if(total>BigInt(e.cents)) add(refund,'review',null,'Combined refunds exceed capture; review the entire group',[o.id]);
+        else add(refund,'refund',o.id,'Valid capture link within refund limit');
+    }
+    const orderedRows=events.map(e=>rows.get(e.id)), ledger=[];
+    for(const r of orderedRows){
+      if(!['exact','constrained','refund'].includes(r.status)) continue;
+      const refund=r.kind==='refund', dr=refund?'sales_clearing':'processor_clearing', cr=refund?'processor_clearing':'sales_clearing';
+      ledger.push({eventId:r.id,currency:r.currency,account:dr,cents:r.cents},{eventId:r.id,currency:r.currency,account:cr,cents:-r.cents});
+    }
+    const balances=new Map(); for(const entry of ledger) balances.set(entry.currency,(balances.get(entry.currency)||0n)+BigInt(entry.cents));
+    return {rows:orderedRows,ledger,balanced:[...balances.values()].every(v=>v===0n),openOrders:orders.filter(o=>!used.has(o.id)).map(o=>o.id)};
+  }
+  return {reconcile,WINDOW};
+});
+
+</script>
+<script>
+'use strict';
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.LedgerFixture=factory();})(globalThis,()=>{
+  function fixture(cohorts=1) {
+    const orders=[],events=[],truth={};
+    for(let i=0;i<cohorts;i++){
+      const k=String(i+1).padStart(3,'0'), h=i*110, oid=x=>'O'+k+'-'+x, eid=x=>'E'+k+'-'+x;
+      const order=(x,cents,hour=0,currency='USD')=>orders.push({id:oid(x),cents,hour:h+hour,currency});
+      const event=(x,cents,hour,status,orderId=null,attrs={})=>{events.push({id:eid(x),kind:'capture',currency:'USD',cents,hour:h+hour,...attrs});truth[eid(x)]={status,orderId:orderId?oid(orderId):null};};
+      order('A',2499); order('B',5900); order('C',1299); order('D',1299); order('E',8900); order('F',3700); order('G',3700,0,'EUR');
+      event('01',2499,3,'exact','A',{ref:oid('A')});
+      event('02',5900,5,'constrained','B');
+      event('03',1299,8,'review');
+      event('04',7000,7,'unmatched');
+      event('05',1500,11,'refund','A',{kind:'refund',captureRef:eid('01')});
+      event('06',4000,12,'review',null,{kind:'refund',captureRef:eid('02')});
+      event('07',3000,13,'review',null,{kind:'refund',captureRef:eid('02')});
+      event('08',8900,18,'review',null,{ref:oid('E')});
+      event('09',8900,19,'review',null,{ref:oid('E')});
+      event('10',3700,20,'constrained','F');
+      event('11',3700,21,'exact','G',{ref:oid('G'),currency:'EUR'});
+    }
+    return {orders,events,truth};
+  }
+  return {fixture};
+});
+
+</script>
+<script>
+'use strict';
+const labels={exact:'Exact match',constrained:'Constrained',refund:'Posted refund',review:'Needs review',unmatched:'Unmatched'};
+const byId=id=>document.getElementById(id);
+const put=(id,text)=>byId(id).textContent=text;
+const fmt=n=>n.toLocaleString('en-US');
+const money=(n,currency)=>new Intl.NumberFormat('en-US',{style:'currency',currency}).format(n/100);
+function el(tag,value){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e;}
+let result,selected;
+function drawDetail(){
+  const d=byId('detail'), row=result.rows.find(r=>r.id===selected);d.replaceChildren();
+  if(!row){d.append(el('p','There are no matching events in this view.'));return;}
+  const badge=el('span',labels[row.status]);badge.className='status '+row.status;
+  d.append(el('h3',row.id),badge,el('p',row.reason+'.'),el('p','Source reference: '+(row.ref||row.captureRef||'none')+' · hour '+row.hour));
+  if(row.candidates.length)d.append(el('p','Candidate orders: '+row.candidates.join(', ')));
+  if(row.orderId)d.append(el('p','Linked order: '+row.orderId));
+  const entries=result.ledger.filter(item=>item.eventId===selected);
+  d.append(el('strong','Journal entries'));
+  if(!entries.length){d.append(el('p','No entries posted for this event.'));return;}
+  const list=el('ul');list.className='ledger';
+  for(const e of entries)list.append(el('li',(e.cents>0?'Debit  ':'Credit ') + e.account + ' · ' + money(Math.abs(e.cents),e.currency)));
+  d.append(list);
+}
+function drawRows(){
+  const filter=byId('filter').value, rows=result.rows.filter(r=>filter==='all'||r.status===filter), parent=byId('rows');
+  if(!rows.some(r=>r.id===selected))selected=rows[0]?.id;
+  const frag=document.createDocumentFragment();
+  for(const r of rows){
+    const tr=el('tr'), click=el('button',r.id), event=el('td'), status=el('td'), badge=el('span',labels[r.status]);
+    tr.dataset.active=String(r.id===selected);tr.dataset.id=r.id;
+    click.type='button';click.setAttribute('aria-pressed',String(r.id===selected));
+    click.addEventListener('click',()=>{
+      selected=r.id;
+      for(const old of parent.querySelectorAll('[data-active=true]')){old.dataset.active='false';old.querySelector('button').setAttribute('aria-pressed','false');}
+      tr.dataset.active='true';click.setAttribute('aria-pressed','true');drawDetail();
+    });
+    badge.className='status '+r.status;event.append(click);status.append(badge);tr.append(event,el('td',r.kind),el('td',money(r.cents,r.currency)),status,el('td',r.orderId||'—'));frag.append(tr);
+  }
+  if(!rows.length){const tr=el('tr'), td=el('td','No events with this status.');td.colSpan=5;td.className='empty';tr.append(td);frag.append(tr);}
+  parent.replaceChildren(frag);parent.closest('.scroll').scrollTop=0;drawDetail();
+}
+function run(){
+  const f=LedgerFixture.fixture(Number(byId('scenario').value));
+  result=LedgerLens.reconcile(f.orders,f.events);selected=null;
+  const count=(...states)=>result.rows.filter(r=>states.includes(r.status)).length;
+  put('matched',fmt(count('exact','constrained'))+' / '+fmt(f.events.filter(r=>r.kind==='capture').length));
+  put('review',fmt(count('review')));put('unmatched',fmt(count('unmatched')));put('balance',result.balanced?'Balanced':'Imbalanced');
+  put('entries',fmt(result.ledger.length)+' posted entries · by currency');
+  put('footer',fmt(f.orders.length)+' orders · '+fmt(f.events.length)+' processor events · '+fmt(result.openOrders.length)+' orders without posted captures · Offline demo. No real payment data.');
+  drawRows();
+}
+byId('scenario').addEventListener('change',run);
+byId('filter').addEventListener('change',drawRows);
+run();
+
+</script>
+</body></html>
